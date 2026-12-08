@@ -6,9 +6,10 @@
 
 # one subbasin per task: BART models trained on the subbasin's low HF pixels predict its biotic
 # covariates on its high HF pixels (08A) -> data/derived_data/bart_models/{year}/subbasin_{i}/
-# on Fir: bash 07_train_and_backfill.sh 2020   (11 is chained after)
+# on Fir: bash 07_train_and_backfill.sh 2020   (11 is chained after; 4 cores, one per chain)
 # locally: Rscript Rscripts/07_train_and_backfill.R <subbasin>
-# a subbasin's error is caught, so the task still exits 0: grep the logs for "Error in subbasin"
+# a subbasin's error is caught, so the task still exits 0: grep the logs for "Error in subbasin".
+# needs dbarts and loo (posterior comes with loo)
 
 library(BART)
 library(terra)

@@ -4,19 +4,22 @@
 # created: September 16, 2025
 # ---
 
-# subbasins with few low HF (training) pixels are merged with their nearest neighbour in the
-# same BCR until each has at least the 25th percentile of low HF pixels; subbasins with no
-# high HF pixel are then dropped (nothing to backfill). the result, 674 subbasins, is the set
-# every later script indexes. the existing file was built in February 2026 from the low HF
-# mask as it was before 03's 2026-09-28 fix (the numbers below are from that run), so a rerun
-# will not reproduce it, and the final writeVector() refuses to overwrite it.
+# subbasins (04: HydroBASINS Level 5) with fewer than `threshold` low HF (training) pixels are
+# merged with their nearest neighbour in the same BCR until each has at least that many;
+# subbasins with no high HF pixel are then dropped (nothing to backfill). the result is the set
+# every later script indexes, data/raw_data/hydrobasins_masked_merged_subset.gpkg, which the
+# writeVector() below refuses to overwrite: move the old one aside first.
+# threshold: 892 low HF pixels, the Level 6 subbasins' 25th percentile, which they were merged
+# to (the minimum training sample), kept for Level 5.
+# with Rscript it writes the files only; the maps at the end are drawn in an interactive session
 
 library(terra)
 library(tidyterra)
 library(tidyverse)
 
-root    <- "G:/Shared drives/BAM_NationalModels5"
-raw_dir <- file.path("data", "raw_data")
+root      <- "G:/Shared drives/BAM_NationalModels5"
+raw_dir   <- file.path("data", "raw_data")
+threshold <- 892
 
 bam_boundary <- terra::vect(file.path(root, "Regions", "BAM_BCR_NationalModel_UnBuffered.shp"))
 bam_boundary <- bam_boundary[bam_boundary$subUnit != 23, ]   # no covariate data for BCR 23
@@ -35,36 +38,16 @@ counts_df <-
   dplyr::as_tibble() |>
   dplyr::arrange(CanHF_1km)
 
-sum(counts_df$CanHF_1km) #5,755,889 low HF pixels
+sum(counts_df$CanHF_1km)
 quantile(counts_df$CanHF_1km)
-# 0%   25%   50%   75%  100%
-# 0   892  2949  6742 29787
-
-
-
-# ---------------------------------------------------------------
-# map low HF pixels, coloured by their subbasin's count (exported at 1000 x 751)
+mean(counts_df$CanHF_1km < threshold)   # share of subbasins to merge
 
 all_subbasins$sub_count <- counts_df$CanHF_1km[match(seq_len(nrow(all_subbasins)), counts_df$ID)]
-
-# the ~5 million low HF pixels as points, each carrying its subbasin's count
-ij <- terra::intersect(terra::as.points(lowhf_mask, na.rm = TRUE), all_subbasins)
-plot_df <- cbind(terra::crds(ij, df = TRUE), sub_count = ij$sub_count)
-
-ggplot() +
-  geom_point(data = slice_sample(plot_df, prop = 0.04), aes(x = x, y = y, colour = sub_count), size = 0.01) +
-  scale_color_gradient(low = "#56B4E9", high = "#CC79A7") +
-  geom_spatvector(data = bam_boundary, fill = NA, colour = "grey") +
-  geom_spatvector(data = all_subbasins, fill = NA, color = "grey25", linewidth = 0.3) +
-  coord_sf(crs = crs(all_subbasins)) +
-  theme_minimal()
 
 
 
 # ---------------------------------------------------------------
 # merge low pixel density subbasins with their nearest subbasin, within the same BCR
-
-threshold <- quantile(counts_df$CanHF_1km, probs = 0.25, na.rm = TRUE)
 
 # returns each subbasin's group_key: subbasins sharing a key are merged
 merge_by_nearest_subbasin <- function(all_subbasins, bam_boundary, counts_df, threshold) {
@@ -153,34 +136,16 @@ counts_df2 <-
   dplyr::summarise(CanHF_1km = sum(CanHF_1km, na.rm = TRUE), .groups = "drop") |>
   dplyr::arrange(CanHF_1km)
 
-sum(counts_df2$CanHF_1km) # equals sum(counts_df$CanHF_1km)
+sum(counts_df2$CanHF_1km)   # equals sum(counts_df$CanHF_1km)
 quantile(counts_df2$CanHF_1km)
-# 0%     25%     50%     75%    100%
-# 902.0  2468.5  4351.0  8420.5 30102.0
 
-
-
-# ---------------------------------------------------------------
-# map merged subbasins (exported at 1000 x 751)
-
+# fun = "first" is found as dplyr::first (tidyverse attached), which names the columns first_*
 all_subbasins_merged <- terra::aggregate(
   dplyr::left_join(all_subbasins, grouping, by = "HYBAS_ID"),
   by  = "group_key",
   fun = "first"
 )
-
 all_subbasins_merged$sub_count <- counts_df2$CanHF_1km[match(all_subbasins_merged$group_key, counts_df2$ID)]
-
-ij2 <- terra::intersect(terra::as.points(lowhf_mask, na.rm = TRUE), all_subbasins_merged)
-plot_df2 <- cbind(terra::crds(ij2, df = TRUE), sub_count = ij2$sub_count)
-
-ggplot() +
-  geom_point(data = slice_sample(plot_df2, prop = 0.04), aes(x = x, y = y, colour = sub_count), size = 0.01) +
-  scale_color_gradient(low = "#56B4E9", high = "#CC79A7") +
-  geom_spatvector(data = bam_boundary, fill = NA, colour = "grey") +
-  geom_spatvector(data = all_subbasins_merged, fill = NA, color = "grey25", linewidth = 0.3) +
-  coord_sf(crs = crs(all_subbasins_merged)) +
-  theme_minimal()
 
 terra::writeVector(all_subbasins_merged, file.path(raw_dir, "hydrobasins_masked_merged.gpkg"), overwrite = TRUE)
 
@@ -192,8 +157,13 @@ tibble(total_subbasins = length(areas_km2),
        median_area     = median(areas_km2),
        min_area        = min(areas_km2),
        max_area        = max(areas_km2))
-# total_subbasins total_area mean_area sd_area median_area min_area max_area
-#             887   8613815.     9711.  11704.       6557.     902.  179656.
+
+# merged units (agg_n: subbasins in the unit) against the rest. Level 6's 674 kept units: 148
+# merged, from up to 26 subbasins
+tibble(merged = all_subbasins_merged$agg_n > 1, area_km2 = areas_km2) |>
+  group_by(merged) |>
+  summarise(n = n(), median_area = median(area_km2), max_area = max(area_km2))
+table(all_subbasins_merged$agg_n)
 
 
 
@@ -201,7 +171,6 @@ tibble(total_subbasins = length(areas_km2),
 # keep only subbasins with high human footprint (HF >= 1): the rest have nothing to backfill
 
 highhf_mask <- terra::rast(file.path(raw_dir, "hirshpearson", "CanHF_1km_morethan1.tif"))
-all_subbasins_merged <- terra::vect(file.path(raw_dir, "hydrobasins_masked_merged.gpkg"))
 
 counts_df3 <-
   terra::extract(highhf_mask, all_subbasins_merged, fun = function(x) sum(!is.na(x)), ID = TRUE) |>
@@ -213,61 +182,60 @@ all_subbasins_subset <- all_subbasins_merged[counts_df3$ID[has_highhf]]
 # overwrite = FALSE: this file defines the production subbasins (see header)
 terra::writeVector(all_subbasins_subset, file.path(raw_dir, "hydrobasins_masked_merged_subset.gpkg"), overwrite = FALSE)
 
-sum(counts_df3$CanHF_1km) #1,787,681 high HF pixels
-quantile(counts_df3$CanHF_1km)
-# 0%      25%      50%      75%     100%
-# 0.0      1.5    220.0   1304.0 109057.0
+nrow(all_subbasins_subset)
+sum(counts_df3$CanHF_1km)
+quantile(counts_df3$CanHF_1km[has_highhf])
 
 
 
 # -------------------------------------------------------------------
-# map high HF pixels, coloured by their subbasin's count (exported at 1000 x 751)
+# maps (exported at 1000 x 751), interactive sessions only
 
-all_subbasins_subset$sub_count <- counts_df3$CanHF_1km[has_highhf]
+if (!interactive()) quit(save = "no")
 
-ij <- terra::intersect(terra::as.points(highhf_mask, na.rm = TRUE), all_subbasins_subset)
+# low HF pixels, coloured by their subbasin's count
+ij <- terra::intersect(terra::as.points(lowhf_mask, na.rm = TRUE), all_subbasins)
 plot_df <- cbind(terra::crds(ij, df = TRUE), sub_count = ij$sub_count)
 
 ggplot() +
   geom_point(data = slice_sample(plot_df, prop = 0.04), aes(x = x, y = y, colour = sub_count), size = 0.01) +
   scale_color_gradient(low = "#56B4E9", high = "#CC79A7") +
   geom_spatvector(data = bam_boundary, fill = NA, colour = "grey") +
+  geom_spatvector(data = all_subbasins, fill = NA, color = "grey25", linewidth = 0.3) +
+  coord_sf(crs = crs(all_subbasins)) +
+  theme_minimal()
+
+# merged subbasins, the same
+ij2 <- terra::intersect(terra::as.points(lowhf_mask, na.rm = TRUE), all_subbasins_merged)
+plot_df2 <- cbind(terra::crds(ij2, df = TRUE), sub_count = ij2$sub_count)
+
+ggplot() +
+  geom_point(data = slice_sample(plot_df2, prop = 0.04), aes(x = x, y = y, colour = sub_count), size = 0.01) +
+  scale_color_gradient(low = "#56B4E9", high = "#CC79A7") +
+  geom_spatvector(data = bam_boundary, fill = NA, colour = "grey") +
+  geom_spatvector(data = all_subbasins_merged, fill = NA, color = "grey25", linewidth = 0.3) +
+  coord_sf(crs = crs(all_subbasins_merged)) +
+  theme_minimal()
+
+# high HF pixels of the kept subbasins, coloured by their subbasin's high HF count
+all_subbasins_subset$high_count <- counts_df3$CanHF_1km[has_highhf]
+ij3 <- terra::intersect(terra::as.points(highhf_mask, na.rm = TRUE), all_subbasins_subset)
+plot_df3 <- cbind(terra::crds(ij3, df = TRUE), high_count = ij3$high_count)
+
+ggplot() +
+  geom_point(data = slice_sample(plot_df3, prop = 0.04), aes(x = x, y = y, colour = high_count), size = 0.01) +
+  scale_color_gradient(low = "#56B4E9", high = "#CC79A7") +
+  geom_spatvector(data = bam_boundary, fill = NA, colour = "grey") +
   geom_spatvector(data = all_subbasins_subset, fill = NA, color = "grey25", linewidth = 0.3) +
   coord_sf(crs = crs(all_subbasins_subset)) +
   theme_minimal()
 
-
-
-# -----------------------------------------------------------
-# map low HF pixels of the kept subbasins, coloured by their subbasin's count (exported at 1000 x 751)
-
-all_subbasins_subset <- terra::vect(file.path(raw_dir, "hydrobasins_masked_merged_subset.gpkg"))
-
-lowhf_mask <-
-  terra::rast(file.path(raw_dir, "hirshpearson", "CanHF_1km_lessthan1.tif")) |>
-  terra::crop(all_subbasins_subset) |>
-  terra::mask(all_subbasins_subset)
-
-# the mask is all 1s, so each subbasin's sum is its low HF count
-zones <- terra::rasterize(all_subbasins_subset, lowhf_mask, field = "group_key")
-z <-
-  terra::zonal(lowhf_mask, zones, fun = "sum", na.rm = TRUE) |>
-  dplyr::as_tibble() |>
-  dplyr::rename(sub_count = CanHF_1km)
-
-# a 4% sample of the low HF pixels, each tagged with its subbasin's count
-pts   <- terra::as.points(lowhf_mask, na.rm = TRUE)
-pts_s <- pts[sample(1:nrow(pts), size = round(nrow(pts) * 0.04)), ]
-pts_s$group_key <- terra::extract(zones, pts_s, ID = FALSE)[, 1]
-
-pts_df <-
-  cbind(terra::crds(pts_s), data.frame(pts_s)) |>
-  as_tibble() |>
-  left_join(z, by = "group_key") |>
-  mutate(sub_count = ifelse(is.na(sub_count), 0L, sub_count))
+# low HF pixels of the kept subbasins, coloured by their subbasin's low HF count
+ij4 <- terra::intersect(terra::as.points(lowhf_mask, na.rm = TRUE), all_subbasins_subset)
+plot_df4 <- cbind(terra::crds(ij4, df = TRUE), sub_count = ij4$sub_count)
 
 ggplot() +
-  geom_point(data = pts_df, aes(x = x, y = y, colour = sub_count), size = 0.01) +
+  geom_point(data = slice_sample(plot_df4, prop = 0.04), aes(x = x, y = y, colour = sub_count), size = 0.01) +
   scale_color_gradient(low = "#56B4E9", high = "#CC79A7") +
   geom_spatvector(data = bam_boundary, fill = NA, colour = "grey") +
   geom_spatvector(data = all_subbasins_subset, fill = NA, color = "grey25", linewidth = 0.3) +

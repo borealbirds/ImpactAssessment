@@ -10,7 +10,7 @@
 # solid and dashed as 19C's line types. a species declines when its mean change is negative (as
 # Rosenberg counts negative trends); the solid wedge is the species whose whole 5th-95th
 # percentile interval is below 0, the pale one those declining on the mean only. a species'
-# change is taken per sample: 32 observed samples, 3200 without industry.
+# change is taken per sample: 32 observed samples, 512 without industry.
 # runs locally after 14D, with 19A's population_samples.rds pulled
 #   -> output_figures/figure1/fig1D_species_declining_by_habitat_1995_2020.png
 #   -> sector_effects/species_declining_by_habitat_1995_2020.csv

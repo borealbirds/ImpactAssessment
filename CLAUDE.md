@@ -15,9 +15,15 @@ A boreal bird impact assessment pipeline: the counterfactual effect of industria
 3. Re-predict bird densities with BAM's V5 models on the backfilled landscape, and attribute the
    difference to 8 industrial sectors with exact Shapley values.
 
+**The goal is a Letter in *Conservation Letters*** (not *Nature*, the earlier target): ≤ 3000
+words including methods, ≤ 6 figures + tables, ≤ 40 references, 150-word abstract, 95% intervals
+preferred on figures. The guidelines are saved in `writing/conservationletters_author_guidelines.htm`.
+
 **Only 2020 is reported.** BAM's 1995–2015 bird models are not validated, so every pre-2020
 output was deleted (2026-11-02). Kept for a later rerun: Fir's `covariates_mosaiced_{year}.tif`
-and `CAfire_{year}_masked.tif` for 1995–2015, and the `YEARS` code. Until then 17, 19A–19G and 20
+(cut to the Level 6 subbasins: rebuild with 06 after 2020) and `CAfire_{year}_masked.tif` for
+1995–2015, and the `YEARS` code. The December 2026 rerun is 2020 and the 113 species of
+`Rscripts/species_113.txt` only. Until then 17, 19A–19G and 20
 cannot run.
 
 ## Instructions from Masa
@@ -52,24 +58,24 @@ Scripts are numbered in execution order. OL = Open Limitation (below).
 | `01_reproject_soil_covariates.R` | local | Crop and reproject ISRIC soil data to the BAM boundary |
 | `02_reproject_disturbance_covariate.R` | local | CAfire time-since-disturbance layer (never burned = 0, not NA) |
 | `03_reproject_humanfootprint.R` | local | Low-/high-HF masks `CanHF_1km_{lessthan1,morethan1}.tif` from the AREA MEAN of Hirsh-Pearson's 300 m cumulative score over each 1 km cell. Its mask section runs alone (raw_300m/ is deleted locally) |
-| `04_reproject_and_crop_hydrobasins.R` | local | Crop Level 6 HydroBASINS to the study area |
-| `05_merge_low_density_subbasins.R` | local | Merge data-sparse subbasins within BCRs (≥ Q25 low-HF pixels each); keep those with high-HF pixels → `hydrobasins_masked_merged_subset.gpkg` (674). The production file (Feb 2026) predates 03's 2026-09-28 mask fix, so a rerun would not reproduce it; 05 refuses to overwrite it |
-| `06_build_covariate_stacks.R` + `.sh` | cluster | Mosaic BCR stacks + soil + CAfire → `covariates_mosaiced_{year}.tif`. `bash 06_build_covariate_stacks.sh 1995 2000` (32G / 12 h per year). Stops if an input is missing or the layer names or grid differ from 2020's |
-| `07_train_and_backfill.R` + `.sh` | cluster | One array task per subbasin (one array per year): train BART and backfill high-HF pixels; chains 11 (see **Submitting Cluster Jobs**). Needs that year's mosaic and footprint masks; Hirsh-Pearson is 2020-only, so earlier years run with `HF_MASK_YEAR=2020`. Locally: `Rscript Rscripts/07_train_and_backfill.R <subbasin>`. Sources 08A, 08B_*, 09 |
+| `04_reproject_and_crop_hydrobasins.R` | local | Crop HydroBASINS **Level 5** (standard NA + Arctic tiles, unzipped in `data/raw_data/hydrobasins/`) to the study area, keeping basins with a cell of 03's `CanHF_1km_masked.tif` (the V5 grid's land). Level 6 until 2026-12 |
+| `05_merge_low_density_subbasins.R` | local | Merge subbasins within BCRs until each has ≥ 892 low-HF pixels (Level 6's Q25, kept as the minimum training sample); keep those with high-HF pixels → `hydrobasins_masked_merged_subset.gpkg` (299 subbasins, 33 merged), which it refuses to overwrite. Maps only in an interactive session. The Level 6 file, `hydrobasins_lev06_masked_merged_subset.gpkg` (674), is what the C2d outputs index |
+| `06_build_covariate_stacks.R` + `.sh` | cluster | Mosaic BCR stacks + soil + CAfire → `covariates_mosaiced_{year}.tif`. `bash 06_build_covariate_stacks.sh 1995 2000` (32G / 12 h per year). Stops if an input is missing or the layer names or grid differ from 2020's. Crops and masks to 05's subbasins, so a new subbasin set means rebuilding 2020 first, then any other year |
+| `07_train_and_backfill.R` + `.sh` | cluster | One array task per subbasin (one array per year; 4 cores, one per `dbarts` chain): train BART and backfill high-HF pixels; chains 11 (see **Submitting Cluster Jobs**). Needs that year's mosaic and footprint masks; Hirsh-Pearson is 2020-only, so earlier years run with `HF_MASK_YEAR=2020`. Locally: `Rscript Rscripts/07_train_and_backfill.R <subbasin>`. Sources 08A, 08B_*, 09 |
 | `08A_train_and_backfill_subbasin_s.R` | sourced | `train_and_backfill_subbasin_s()`: loops over the biotic covariates in hierarchy order; backfills with the footprint covariates at 0 (OL #9) |
-| `08B_deploy_gbart.R` | sourced | Gaussian BART for continuous covariates (log1p, 90/10 train/holdout) |
-| `08B_deploy_mbart.R` | sourced | Multinomial BART for land-cover classes: modal class (metrics only) and 100 drawn classes `<cov>_class_###` |
+| `08B_deploy_gbart.R` | sourced | `dbarts::bart2` for continuous covariates, on all training pixels (log1p): 4 chains × 200 trees, burn-in 3,000 + 5,000 sweeps, every 50th kept (400 draws: the mean, PSIS-LOO, R-hat), every 4th of those written → 100 draws `<cov>_draw_###`. Fixed at 4 threads: the draws depend on the thread count |
+| `08B_deploy_mbart.R` | sourced | Multinomial BART (`BART::mbart2`) for land-cover classes, on all training pixels: modal class (metrics only) and 100 drawn classes `<cov>_class_###` |
 | `08B_deploy_pbart.R` | sourced | Probit BART for where a covariate is blank; 08A blanks the backfill where P > 0.5 (`<cov>_blank`, `<cov>_pblank`) |
-| `09_collect_metrics.R` | sourced | In-sample and holdout BART metrics (gbart, mbart) |
+| `09_collect_metrics.R` | sourced | PSIS-LOO metrics over all training pixels (no holdout; needs `loo`): continuous RMSE, MAE, R², 95% coverage, share of unreliable Pareto k, R-hat of the backfill; land-cover accuracy and the confusion table |
 | `10A_process_backfill_metrics.R` / `10B_inspect_backfill_metrics.R` | local | Aggregate and inspect per-subbasin metrics and confusion matrices |
 | `10C_abiotic_extrapolation_diagnostics.R` | local | Area of applicability (Meyer & Pebesma 2021) of each subbasin's training pixels in the natural abiotic predictors (footprint class excluded); flags a subbasin when > 50% of its backfilled pixels fall outside → `rds_files/extrapolation_flags.csv`. Needs `FNN` (not on Fir) |
-| `11_premosaic_backfilled_stacks.R` + `.sh` | cluster | Mosaic the subbasin backfills into `bart_models_mosaics/{year}/{bcr}_backfilled.tif`; one task per BCR (one array per year). Rebuilds any mosaic older than its inputs (writes `_partial`, renames on completion). `MOSAIC_DIR` redirects for tests. Caps terra at 30% of the Slurm allocation (`memmax`): terra sizes blocks from the node's RAM |
+| `11_premosaic_backfilled_stacks.R` + `.sh` | cluster | Mosaic the subbasin backfills into `bart_models_mosaics/{year}/{bcr}_backfilled.tif`; one task per BCR (one array per year). Rebuilds any mosaic older than its inputs (writes `_partial`, renames on completion). Stops if a subbasin's backfill is missing (a failed 07). `MOSAIC_DIR` redirects for tests. Caps terra at 30% of the Slurm allocation (`memmax`): terra sizes blocks from the node's RAM |
 | `12A_observed.R` + `.sh` | cluster (or local) | Elly's unclamped 32-bootstrap prediction tifs → V5's two-stage truncation (12B) → `observed_bootstraps.tif` (32 layers, unmasked), `observed_mean/sd.tif`, `truncation_params.rds` (frozen densmax and q99, keyed `{bcr}_{year}`). Canadian BCRs only. One task per species (16G / 8 h; 32G for several years). Skips BCR-years already done. Run locally (`SPECIES=OSFL Rscript Rscripts/12A_observed.R`) it reads G:, and its outputs must be Globus-transferred before 12D |
 | `12B_v5_truncate.R` | sourced | `v5_truncate()`: port of V5 `analysis/10.Truncate.R` (V5 `f082866`): `densmax` cap, then `q99` (99.9th percentile), then range/water/extent masks |
 | `12C_build_prediction_weights.R` + `.sh` | cluster | Per species × BCR `weight.tif` = range × not water × inside data limit × inside the BCR's own polygon, all `touches = TRUE` (OL #7). Reads `data/raw_data/v5_gis/` (each species needs `ranges/{species}.tif`, copied from G: `gis/ranges/`). Once per species before 12D. 12F multiplies obs and bf by it |
 | `12D_repredict_all_coalitions.R` + `.sh` | cluster | One task per species × BCR, all 255 coalitions in one pass → `density_tables/by_bcr/{species}_{year}_{bcr}.rds` (written even when 12F skips the BCR, with `result = NULL`). The .sh chains 12H. Sources 12E–12G |
 | `12E_shapley_utils.R` | sourced | Coalitions, Shapley weights (matrix form, and the textbook formula 14B checks it against) |
-| `12F_predict_species_all_coalitions.R` | sourced | `predict_species_all_coalitions()`, one species × BCR file per call (see **12F invariants**): obs, `d0` (OL #9) and bf predictions, coalition sums, per-sample subbasin Shapley values `[n_sub × 8 × 3200]`, `pixel_change/{species}_{year}_{bcr}.tif` for 18 (checked against the cid-256 table). Also `coalition_task_table()`, `combine_bcr_results()` |
+| `12F_predict_species_all_coalitions.R` | sourced | `predict_species_all_coalitions()`, one species × BCR file per call (see **12F invariants**): obs, `d0` (OL #9) and bf predictions, coalition sums, per-sample subbasin Shapley values `[n_sub × 8 × 512]` (32 bootstraps × 16 distinct BART draws). Stops if the BCR's backfill mosaic is missing, `pixel_change/{species}_{year}_{bcr}.tif` for 18 (checked against the cid-256 table). Also `coalition_task_table()`, `combine_bcr_results()` |
 | `12G_gbm_tree_walk.R` + `.cpp` | sourced | Bit-identical, 3.6–4.4× faster gbm tree walk; `gbm_check_fast()` stops every worker unless it is `identical()` to `predict.gbm`. Also `coal_rowsum()` |
 | `12H_merge_bcr_tables.R` + `.sh` | cluster | After 12D (afterany), same `SPECIES`. Checks every species × BCR is present (prints the indices to resubmit) and one `code_md5`, then binds in `06_bootstraps` order → `density_tables/{species}_{year}_coalition_{cid}.rds` (cid 2..256), `arrays/`, `{species}_{year}_shapley_samples.rds` |
 | `14A_reproject_hirshpearson.R` | local | 8 sectors' 1 km layers from the raw 300 m Hirsh-Pearson rasters: `{sector}.tif` (max score) and `{sector}_direct.tif` (OL #10). After 03, before 12D; stage both |
@@ -82,7 +88,7 @@ Scripts are numbered in execution order. OL = Open Limitation (below).
 | `18_map_population_change.R` + `.sh` | cluster | Chained after 14B, or alone with `SPECIES` → `output_figures/change_maps/change_grid_{species}_{year}.png`: obs − cf summed into 10 km cells, clipped to Canada (red = decline); stops unless the cells sum to 14B's national change. Titles from `data/raw_data/species_names.csv`. The only map type the user wants |
 | `19A`–`19G` | 19A cluster, rest local | Rosenberg et al. (2019) Fig. 1-style panels over 1995–2020 → `output_figures/figure1/`, laid out in `figure1.pptx` (slide 1 birds, slide 2 % via `_pct.png`). Need pre-2020 results |
 | `20_export_review_app.R` | local | Data bundle for `impactexploreR`, the co-authors' Shiny app (private sibling repo `mannfred/impactexploreR`; `APP_DIR` redirects). Reads 1995–2020 |
-| `misc/` | local | Outside the pipeline, run from the project root: `harnesses/` (`verify_*`: 12F regression, weight vs V5 masking, truncation port, area units), `figures/`, and one folder per open investigation: `v5_upstream/` (PR1/PR2), `bart_mixing/`, `bc_valley_bottoms/` |
+| `misc/` | local | Outside the pipeline, run from the project root: `harnesses/` (`verify_*`: 12F regression, weight vs V5 masking, truncation port, area units), `figures/`, and one folder per open investigation: `v5_upstream/` (PR1/PR2), `bart_mixing/`, `vath_investigation/` (VATH's industry-positive direct part, record in its `README.md`: `footprint_scaling/`, `zero_footprint_surveys/`, `bc_valley_bottoms/`, each with `outputs/`; gitignored inputs and caches in `data/`) |
 
 ## Transferring Files to the Cluster (Globus)
 
@@ -111,12 +117,16 @@ Stage the entry point's **full `source()` closure** first (`TODO.md` "Staging di
 `SPECIES` in the environment, never in `--export` (sbatch splits it on commas).
 
 ```bash
-# Backfill: per year, one array per memory tier over 1..674 (72G for subbasins 57, 61, 62, 98,
-# 107 = BIG_SUBS, peak 67.3 GB; 24G otherwise; 8 h, 1 core), then 11 (can11/12/13/61 = BIG_BCRS
-# at 128G / 8 h, the rest 32G / 4 h). Array indices must stay under MaxArraySize 1001.
+# Backfill: per year, one array per tier over 1..N_SUB (4 cores; BIG_SUBS, the 47 subbasins with
+# > 40k training pixels or > 16 GB predicted, at 48G / 72 h, the rest 24G / 12 h), then 11
+# (can11/12/13/61 = BIG_BCRS at 128G / 8 h, the rest 32G / 4 h). From the Level 5 pilot (job
+# 8412974): MaxRSS ≈ 0.33 GB per 1k backfilled + 0.30 GB per 1k training pixels (max 34.5 GB);
+# time grows as training pixels^1.8 (98k: 25 h, ~80% of it mbart). Array indices must stay
+# under MaxArraySize 1001. Needs dbarts and loo on Fir.
 bash 07_train_and_backfill.sh 2020
 HF_MASK_YEAR=2020 bash 07_train_and_backfill.sh 1995 2000   # after 06 for those years
-YEARS=2020 sbatch --array=<i> --mem=128G 07_train_and_backfill.sh   # an OOM-ed subbasin; add it to BIG_SUBS
+YEARS=2020 sbatch --array=<i> --mem=96G 07_train_and_backfill.sh   # an OOM-ed or timed-out subbasin (72 h default); add it to BIG_SUBS
+YEARS=2020 BART_MODELS_DIR=bart_models_pilot sbatch --array=<list> --mem=64G 07_train_and_backfill.sh   # a test, outputs and logs apart
 YEARS=2020 sbatch --array=1-19 --mem=128G --time=08:00:00 11_premosaic_backfilled_stacks.sh
 # 07 catches a subbasin's error and exits 0: grep the .out files for "Error in subbasin".
 # Reruns need no wipe: 07 overwrites, 11 rebuilds mosaics older than their inputs.
@@ -191,9 +201,9 @@ the footprint covariates at 0; those in the direct footprint of a sector in S al
 vegetation (OL #10); all other pixels keep observed values. BART draws are nested inside BRT
 bootstraps (joint sampling).
 
-**12F invariants**: the joint-sampling seed depends only on species, BCR, bootstrap `i` and
-scenario `k`, never the coalition, so the backfilled field is computed once over the
-all-sector superset and each coalition is a masked `rowsum`. Must hold:
+**12F invariants**: each bootstrap `i` runs 16 scenarios, 16 distinct BART draws drawn with a
+seed of species, BCR and `i` only, never the coalition, so the backfilled field is computed once
+over the all-sector superset and each coalition is a masked `rowsum`. Must hold:
 - One complete-case mask (`keep`) drives obs and bf.
 - BART draws are log1p-scaled → `expm1`; non-finite → NA, never 0.
 - Categorical `var.levels` are indexed by `match()` against `var.names`, and converted with
@@ -235,7 +245,8 @@ data/
 │   ├── hirshpearson/
 │   │   ├── CanHF_1km_lessthan1.tif / CanHF_1km_morethan1.tif
 │   │   └── {sector}.tif / {sector}_direct.tif   # 14A (raw_300m/ deleted locally; re-download to rebuild 03/14A)
-│   ├── hydrobasins_masked_merged_subset.gpkg
+│   ├── hydrobasins/hybas_{na,ar}_lev01-12_v1c/    # 04's input (HydroBASINS standard tiles, unzipped)
+│   ├── hydrobasins_masked_merged_subset.gpkg      # 05; the Level 6 one: hydrobasins_lev06_masked_merged_subset.gpkg
 │   ├── species_names.csv
 │   ├── ModelReleaseDecisions.xlsx               # BAM's; gitignored
 │   ├── v5_gis/{ranges/{species}.tif, WaterMask_Canada.*, DataLimitationsMask.*}

@@ -101,9 +101,10 @@ r_out <-
   terra::crop(r_mos, all_subbasins_subset) |>
   terra::mask(all_subbasins_subset)
 
-# 07 reads covariates by name, so every year needs 2020's layers, in 2020's order, on its grid
+# 07 reads covariates by name, so every year needs 2020's layers, in 2020's order, on its grid.
+# 2020 is the reference, so a new subbasin set (05) means rebuilding 2020 first, then any other year
 ref_path <- file.path(out_dir, "covariates_mosaiced_2020.tif")
-if (file.exists(ref_path)) {
+if (year != 2020L && file.exists(ref_path)) {
   ref <- terra::rast(ref_path)
   if (!identical(names(r_out), names(ref)))
     stop("layers differ from ", ref_path, ". only here: ", paste(setdiff(names(r_out), names(ref)), collapse = ", "),

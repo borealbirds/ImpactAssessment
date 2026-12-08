@@ -10,7 +10,7 @@
 # (the gap between them, 19G's "All species"). the y axis does not start at 0 (the gap is < 1%
 # of the total). its line-type legend serves all four panels (19C-19E draw none).
 # bands: each year's 5th/95th percentiles of the total over 19A's samples (observed: 32
-# bootstraps; without industry: 3200, BART draws treated as independent across species).
+# bootstraps; without industry: 512, BART draws treated as independent across species).
 # every year's counterfactual removes the 2020 footprint (07 ran 1995-2015 with
 # HF_MASK_YEAR=2020): the gap is that footprint's effect under each year's conditions.
 # runs locally after pulling 19A's population_samples.rds

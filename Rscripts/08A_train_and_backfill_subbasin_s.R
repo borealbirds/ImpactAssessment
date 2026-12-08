@@ -59,6 +59,31 @@ prep_bart_design <- function(df_train_bart, df_backfill, logp) {
 }
 
 
+# writes the backfilled layers (one vector each over the backfilled cells backfill_idx) onto
+# the subbasin's grid, a block of rows at a time: an ncell x nlyr matrix of the whole bounding
+# box grows with the subbasin (Level 6's subbasin 98: 15 GB, and terra copied it), and
+# assigning layer by layer (r[[j]] <- v) copies the whole stack each time
+write_backfill <- function(out_layers, backfill_idx, template, path, block_bytes = 5e8) {
+  out_layers <- lapply(out_layers, as.numeric)   # the land-cover classes are character codes
+  n_lyr <- length(out_layers)
+  nc    <- terra::ncol(template)
+  r     <- terra::rast(template, nlyrs = n_lyr)
+  names(r) <- names(out_layers)
+  rows_per <- max(1L, floor(block_bytes / (8 * nc * n_lyr)))
+  terra::writeStart(r, path, overwrite = TRUE, datatype = "FLT4S",
+                    gdal = c("COMPRESS=DEFLATE", "PREDICTOR=3", "ZLEVEL=6", "BIGTIFF=YES"))
+  for (row in seq(1L, terra::nrow(template), by = rows_per)) {
+    nrows <- min(rows_per, terra::nrow(template) - row + 1L)
+    first <- (row - 1) * nc
+    hit   <- which(backfill_idx > first & backfill_idx <= first + nrows * nc)
+    v     <- matrix(NA_real_, nrows * nc, n_lyr)
+    for (j in seq_len(n_lyr)) v[backfill_idx[hit] - first, j] <- out_layers[[j]][hit]
+    terra::writeValues(r, v, row, nrows)
+  }
+  invisible(terra::writeStop(r))
+}
+
+
 # trains BART models for every biotic covariate of one subbasin and backfills its high HF
 # pixels -> bart_models/{year}/subbasin_{i}/subbasin_{i}_{backfill.tif, metrics.rds, confusion.rds}
 train_and_backfill_subbasin_s <- function(subbasin_index, year, stack_y, lowhf_mask, highhf_mask,
@@ -111,7 +136,7 @@ train_and_backfill_subbasin_s <- function(subbasin_index, year, stack_y, lowhf_m
 
   out_layers <- list()   # backfilled layers, one numeric per layer, in output order
   metrics    <- list()   # one data frame per model and split
-  confusion  <- list()   # holdout classes of the land-cover models
+  confusion  <- list()   # training vs LOO classes of the land-cover models
 
   for (b in biotic_cols) {
 
@@ -185,27 +210,10 @@ train_and_backfill_subbasin_s <- function(subbasin_index, year, stack_y, lowhf_m
 
   if (!length(out_layers)) return(NULL)
 
-  # fill one ncell x nlyr matrix and set the raster's values once. assigning layer by layer
-  # (r[[j]] <- v) copies the whole stack each time and OOM'd 6 subbasins (2026-09-16).
-  # each layer is dropped from out_layers as it goes in, to keep the peak down
-  template  <- cov_s[[1]]
-  lyr_names <- names(out_layers)
-  M <- matrix(NA_real_, nrow = terra::ncell(template), ncol = length(lyr_names))
-  for (j in seq_along(lyr_names)) {
-    M[backfill_idx, j] <- as.numeric(out_layers[[lyr_names[j]]])
-    out_layers[[lyr_names[j]]] <- NULL
-  }
-  result_raster <- terra::rast(template, nlyr = length(lyr_names))
-  terra::values(result_raster) <- M
-  rm(M)
-  names(result_raster) <- lyr_names
-
   out_dir <- file.path(ia_dir, "data", "derived_data", bart_dir, year, sprintf("subbasin_%s", subbasin_index))
   dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
-  terra::writeRaster(result_raster, file.path(out_dir, sprintf("subbasin_%d_backfill.tif", subbasin_index)),
-                     overwrite = TRUE, datatype = "FLT4S",
-                     gdal = c("COMPRESS=DEFLATE", "PREDICTOR=3", "ZLEVEL=6", "BIGTIFF=YES"))
-  logp("writing %d layers to %s", length(lyr_names), out_dir)
+  write_backfill(out_layers, backfill_idx, cov_s[[1]], file.path(out_dir, sprintf("subbasin_%d_backfill.tif", subbasin_index)))
+  logp("wrote %d layers to %s", length(out_layers), out_dir)
 
   saveRDS(metrics,   file.path(out_dir, sprintf("subbasin_%d_metrics.rds", subbasin_index)))
   saveRDS(confusion, file.path(out_dir, sprintf("subbasin_%d_confusion.rds", subbasin_index)))

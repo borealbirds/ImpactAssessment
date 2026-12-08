@@ -41,16 +41,21 @@ out_dir  <- file.path(ia_dir, "data", "derived_data", Sys.getenv("MOSAIC_DIR", "
 out_path <- file.path(out_dir, paste0(bcr_code, "_backfilled.tif"))
 in_files <- file.path(ia_dir, "data", "derived_data", "bart_models", year,
                       paste0("subbasin_", sub_ids), paste0("subbasin_", sub_ids, "_backfill.tif"))
-in_files <- in_files[file.exists(in_files)]
 
-# skip only a mosaic newer than every backfill it is built from (skipping on existence alone
-# once turned a whole rerun into a no-op, 2026-09-19)
-if (file.exists(out_path) && length(in_files) > 0L && file.mtime(out_path) > max(file.mtime(in_files))) {
-  message(Sys.time(), " | ", bcr_code, " | mosaic is newer than its backfills - skipping")
+# every subbasin has footprint (05), so 07 always writes its backfill: a missing one is a
+# subbasin 07 failed on, whose pixels would drop out of the mosaic unnoticed
+if (!length(in_files)) {
+  message(Sys.time(), " | ", bcr_code, " | no subbasins - skipping")
   quit(save = "no", status = 0)
 }
-if (length(in_files) == 0L) {
-  message(Sys.time(), " | ", bcr_code, " | no subbasin backfills - skipping")
+if (!all(file.exists(in_files)))
+  stop(bcr_code, ": no backfill for subbasin(s) ", paste(sub_ids[!file.exists(in_files)], collapse = ", "),
+       " - grep 07's logs for 'Error in subbasin' and rerun them")
+
+# skip only a mosaic newer than every backfill it is built from (skipping on existence alone
+# once turned a whole rerun into a no-op)
+if (file.exists(out_path) && file.mtime(out_path) > max(file.mtime(in_files))) {
+  message(Sys.time(), " | ", bcr_code, " | mosaic is newer than its backfills - skipping")
   quit(save = "no", status = 0)
 }
 

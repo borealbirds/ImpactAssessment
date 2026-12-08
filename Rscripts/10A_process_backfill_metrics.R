@@ -4,27 +4,31 @@
 # created: December 15, 2025
 # ---
 
-# pools the 674 subbasins' BART metrics and land-cover confusion tables (07):
+# pools every subbasin's BART metrics and land-cover confusion tables (07); every metric is
+# PSIS-LOO over the model's training pixels (09), so there is no holdout:
 #   output_tables/{covariate}_confusion.xlsx
-#   data/derived_data/rds_files/model_metrics/{continuous,categorical}_{train,holdout}_metrics.rds
+#   data/derived_data/rds_files/model_metrics/{continuous,categorical}_metrics.rds
 
 library(openxlsx)
 library(tidyverse)
 
 ia_dir     <- getwd()
-bart_dir   <- file.path(ia_dir, "data", "derived_data", "bart_models", "2020")
+year       <- 2020
+bart_dir   <- file.path(ia_dir, "data", "derived_data", "bart_models", year)
 metric_dir <- file.path(ia_dir, "data", "derived_data", "rds_files", "model_metrics")
+dir.create(metric_dir, recursive = TRUE, showWarnings = FALSE)
 
 categorical_responses <- c("ABoVE_1km", "NLCD_1km", "MODISLCC_1km", "MODISLCC_5x5", "SCANFI_1km", "VLCE_1km")
 
+n_sub <- nrow(terra::vect(file.path(ia_dir, "data", "raw_data", "hydrobasins_masked_merged_subset.gpkg")))
 read_subbasins <- function(what) {
-  lapply(1:674, function(i) readRDS(file.path(bart_dir, sprintf("subbasin_%d/subbasin_%d_%s.rds", i, i, what))))
+  lapply(seq_len(n_sub), function(i) readRDS(file.path(bart_dir, sprintf("subbasin_%d/subbasin_%d_%s.rds", i, i, what))))
 }
 
 
 
 # -------------------------------------------------------
-# confusion matrices, pooled over subbasins
+# confusion matrices (every training pixel's class vs its LOO modal class), pooled over subbasins
 
 confusion <- bind_rows(unlist(read_subbasins("confusion"), recursive = FALSE))
 
@@ -55,51 +59,61 @@ for (cov in unique(confusion$covariate)) {
 
 
 # -------------------------------------------------------
-# training and holdout metrics
+# metrics, one row per model
 
-metrics <- tibble(bind_rows(read_subbasins("metrics")))
+metrics <- bind_rows(read_subbasins("metrics"))
 
-continuous_train_metrics <-
+continuous_metrics <-
   metrics |>
-  filter(!covariate %in% categorical_responses, split == "train") |>
-  select(covariate, subbasin, year, ntrain, rmse, mae, r2_median, r2_lo, r2_hi,
-         sigma_mean, sigma_sd, coverage95, top_var, split)
+  filter(!covariate %in% categorical_responses) |>
+  select(covariate, subbasin, year, n, rmse, mae, r2, coverage95, khat_bad, sigma,
+         rhat_median, rhat_q95, rhat_mean, top_var)
 
-continuous_holdout_metrics <-
+categorical_metrics <-
   metrics |>
-  filter(!covariate %in% categorical_responses, split == "holdout") |>
-  select(covariate, subbasin, year, rmse, mae, top_var, split, n_holdout, r2)
+  filter(covariate %in% categorical_responses) |>
+  select(covariate, subbasin, year, n, accuracy, mean_entropy, khat_bad, top_var)
 
-categorical_train_metrics <-
-  metrics |>
-  filter(covariate %in% categorical_responses, split == "train") |>
-  select(covariate, subbasin, year, top_var, split, n_holdout, n_obs, accuracy)
-
-categorical_holdout_metrics <-
-  metrics |>
-  filter(covariate %in% categorical_responses, split == "holdout") |>
-  select(covariate, subbasin, year, top_var, split, n_holdout, n_obs, accuracy)
-
-saveRDS(continuous_train_metrics,    file.path(metric_dir, "continuous_train_metrics.rds"))
-saveRDS(continuous_holdout_metrics,  file.path(metric_dir, "continuous_holdout_metrics.rds"))
-saveRDS(categorical_train_metrics,   file.path(metric_dir, "categorical_train_metrics.rds"))
-saveRDS(categorical_holdout_metrics, file.path(metric_dir, "categorical_holdout_metrics.rds"))
+saveRDS(continuous_metrics,  file.path(metric_dir, "continuous_metrics.rds"))
+saveRDS(categorical_metrics, file.path(metric_dir, "categorical_metrics.rds"))
 
 
 
 # -------------------------------------------------------
-# continuous covariates: holdout R^2 and RMSE/MAE
+# the numbers to report: LOO R^2, 95% interval coverage and convergence (continuous), LOO
+# accuracy (land cover), as medians and IQRs over models
 
-continuous_holdout_metrics |>
-  summarise(n_total = n(), n_above = sum(r2 >= 0.7), prop_above = mean(r2 >= 0.7))
+continuous_metrics |>
+  summarise(n_models          = n(),
+            r2_median         = median(r2),
+            r2_q25            = quantile(r2, 0.25),
+            r2_q75            = quantile(r2, 0.75),
+            prop_r2_above_0.7 = mean(r2 >= 0.7),
+            coverage95_median = median(coverage95),
+            khat_bad_median   = median(khat_bad),
+            rhat_mean_median  = median(rhat_mean, na.rm = TRUE),
+            prop_rhat_mean_above_1.1 = mean(rhat_mean > 1.1, na.rm = TRUE))
+
+categorical_metrics |>
+  group_by(covariate) |>
+  summarise(n_models        = n(),
+            accuracy_median = median(accuracy),
+            accuracy_q25    = quantile(accuracy, 0.25),
+            accuracy_q75    = quantile(accuracy, 0.75),
+            .groups = "drop")
+
+
+
+# -------------------------------------------------------
+# continuous covariates: RMSE/MAE
 
 # RMSE/MAE among the models with R^2 >= 0.7
-continuous_holdout_metrics |>
+continuous_metrics |>
   filter(r2 >= 0.7) |>
   summarise(n_total = n(), mean_ratio = mean(rmse / mae), sd_ratio = sd(rmse / mae))
 
 p_rmse_mae <-
-  continuous_holdout_metrics |>
+  continuous_metrics |>
   mutate(ratio = rmse / mae) |>
   ggplot(aes(x = ratio)) +
   geom_histogram(binwidth = 0.05, fill = "#69b3a2", color = "#69b3a2", alpha = 1) +
@@ -112,12 +126,3 @@ p_rmse_mae <-
   theme_classic()
 
 ggsave(file.path(ia_dir, "output_figures", "rmse_mae_ratio.png"), p_rmse_mae, width = 8, height = 5)
-
-
-
-# -------------------------------------------------------
-# categorical covariates: holdout accuracy
-
-categorical_holdout_metrics |>
-  group_by(covariate) |>
-  summarise(mean_accuracy = mean(accuracy), sd_accuracy = sd(accuracy))

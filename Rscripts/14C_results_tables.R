@@ -8,7 +8,7 @@
 #                        made, and that change as % of the no-industry population
 #   results_sectors.csv  per species: each sector's change as % of the no-industry population
 #   results_bcr.csv      both, per species x BCR
-# each with 5th/95th percentiles over the 3200 (bootstrap, scenario) samples. change = observed -
+# each with 5th/95th percentiles over the 512 (bootstrap, scenario) samples. change = observed -
 # counterfactual (negative = birds lost to industry), the opposite of 14B's sign. a % divides
 # each sample by its OWN no-industry total, never by the mean (both come from the same bird
 # model). % of the no-industry population, not the observed one, which would overstate a

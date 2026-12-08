@@ -8,7 +8,7 @@
 # biotic_continuous_vars, and 12E and 12G's functions.
 #
 # a pixel's backfilled prediction doesn't depend on the coalition: its joint-sampling seed
-# keys on species, BCR, bootstrap i and scenario k only, and its design row on the pixel only.
+# keys on species, BCR and bootstrap i only, and its design row on the pixel only.
 # so the backfilled field is predicted once, over the all-sector footprint (any sector > 0 and
 # CanHF >= 1, = coalition 256), and each coalition is a masked sum of it (CLAUDE.md, "12F
 # invariants").
@@ -29,7 +29,7 @@ as_model_factors <- function(X, model, vars) {
 
 # one species x BCR (rdata_path: its 06_bootstraps file). returns the coalition tables, the
 # national-array pieces, the per-sample subbasin Shapley values and the BCR code; NULL when the
-# BCR has nothing to predict (no subbasins, no footprint, or no backfill mosaic)
+# BCR has nothing to predict (no subbasins or no footprint)
 predict_species_all_coalitions <- function(species, year, rdata_path, all_subbasins_subset,
                                            hirsh_dir, save_arrays_ids = integer(0)) {
 
@@ -37,7 +37,7 @@ predict_species_all_coalitions <- function(species, year, rdata_path, all_subbas
   n_sectors <- length(sectors)
   all_cids  <- 2:(2L^n_sectors)            # coalition 1 (no sector) has v = 0
   n_draws   <- 100L                        # BART draws per backfilled covariate (08B)
-  n_scen    <- 100L                        # scenarios per bootstrap
+  n_scen    <- 16L                         # scenarios per bootstrap, each a distinct BART draw
   bcr_code  <- sub(paste0("^", species, "_(.*)\\.Rdata$"), "\\1", basename(rdata_path))
   test_n_boot <- as.integer(Sys.getenv("TEST_N_BOOT", "0"))
   message(Sys.time(), " | ", species, " ", bcr_code, " ", year)
@@ -107,11 +107,10 @@ predict_species_all_coalitions <- function(species, year, rdata_path, all_subbas
   message(Sys.time(), " | superset: ", length(super_idx), " pixels")
   if (length(super_idx) == 0) return(NULL)
 
+  # a BCR with subbasins and footprint always has a mosaic, so a missing one is a failed or
+  # unfinished 11: stop, or 12H would merge the species without this BCR
   bf_mosaic_path <- file.path(ia_dir, "data", "derived_data", "bart_models_mosaics", year, paste0(bcr_code, "_backfilled.tif"))
-  if (!file.exists(bf_mosaic_path)) {
-    message(Sys.time(), " | no backfill mosaic for ", bcr_code, " - skipping the BCR")
-    return(NULL)
-  }
+  if (!file.exists(bf_mosaic_path)) stop(species, " ", bcr_code, ": no backfill mosaic at ", bf_mosaic_path, " - run 11")
   stack_bf <- terra::rast(bf_mosaic_path)
 
   # each superset pixel's subbasin, and whether each sector's footprint (> 0) and direct part (== 1) hold it
@@ -348,12 +347,11 @@ predict_species_all_coalitions <- function(species, year, rdata_path, all_subbas
     model <- b.list[[i]]
     n_c   <- length(c_rows)
 
-    # each scenario re-seeds and draws one BART draw with replacement (only ~64 of 100 are
-    # distinct), so each distinct draw is predicted once and copied to the scenarios that drew it
-    chosen_k <- vapply(seq_len(n_scen), function(k) {
-      set.seed((sum(utf8ToInt(paste0(species, bcr_code))) + i * 1000L + k) %% .Machine$integer.max)
-      sample(n_draws, 1)
-    }, integer(1L))
+    # the bootstrap's n_scen scenarios are n_scen distinct BART draws, drawn without replacement
+    # with a seed of species, BCR and bootstrap only. without multiple draws every scenario is
+    # draw 1, predicted once and copied
+    set.seed((sum(utf8ToInt(paste0(species, bcr_code))) + i * 1000L) %% .Machine$integer.max)
+    chosen_k <- sample(n_draws, n_scen)
     key <- if (multi_draw) chosen_k else rep(1L, n_scen)
 
     # d0: this bootstrap with the observed vegetation and the footprint covariates at 0. d0 - obs
