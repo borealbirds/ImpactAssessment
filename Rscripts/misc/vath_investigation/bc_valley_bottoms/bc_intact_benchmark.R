@@ -26,11 +26,11 @@ library(tidyr)
 ia_dir  <- getwd()
 bin_m   <- 100
 min_n   <- 5L
-out_dir <- file.path(ia_dir, "output_figures", "bc_backfill")
+out_dir <- file.path(ia_dir, "Rscripts", "misc", "vath_investigation", "bc_valley_bottoms", "outputs")
 
-dir_px <- readRDS(file.path(ia_dir, "data", "derived_data", "bc_d0_direct_pixels.rds")) |>
+dir_px <- readRDS(file.path(ia_dir, "Rscripts", "misc", "vath_investigation", "data", "bc_d0_direct_pixels.rds")) |>
   filter(w > 0) |> mutate(bin = floor(elev / bin_m))
-res    <- lapply(list.files(file.path(ia_dir, "data", "derived_data", "bc_d0_pixels", "intact"),
+res    <- lapply(list.files(file.path(ia_dir, "Rscripts", "misc", "vath_investigation", "data", "bc_d0_pixels", "intact"),
                             full.names = TRUE), readRDS)
 
 bins <- bind_rows(lapply(res, function(r) {

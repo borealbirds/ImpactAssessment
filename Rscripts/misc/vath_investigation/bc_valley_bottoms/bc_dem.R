@@ -1,7 +1,7 @@
 # Elevation on the national mosaic's 1 km grid, over BC and its surroundings.
 # AWS Terrain Tiles via elevatr at zoom 7 (~0.7 km at 55 N), area-averaged to 1 km.
 suppressMessages({library(terra); library(elevatr); library(sf)})
-out <- file.path("data", "raw_data")
+out <- file.path("Rscripts", "misc", "vath_investigation", "data")
 st <- rnaturalearth::ne_states(country = "Canada", returnclass = "sf")
 bc <- st[st$name == "British Columbia", ]
 st_write(bc[, "name"], file.path(out, "bc_boundary.gpkg"), delete_dsn = TRUE, quiet = TRUE)

@@ -30,7 +30,7 @@ categorical_responses <- c("ABoVE_1km", "NLCD_1km", "MODISLCC_1km", "MODISLCC_5x
                            "SCANFI_1km", "VLCE_1km")
 
 pred    <- file.path(ia_dir, "data", "derived_data", "predictions")
-out_dir <- file.path(ia_dir, "data", "derived_data", "bc_d0_pixels", "intact")
+out_dir <- file.path(ia_dir, "Rscripts", "misc", "vath_investigation", "data", "bc_d0_pixels", "intact")
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 cache_of <- function(sp, bcr) file.path(out_dir, sprintf("%s_%s.rds", sp, bcr))
 
@@ -42,9 +42,9 @@ pm   <- tibble::tibble(BAMexploreR::predictor_metadata)
 dist <- pm$predictor[pm$version == "v5" & pm$predictor_class == "Disturbance"]
 load(file.path(ia_dir, "data", "raw_data", "SpeciesPredictionTruncationValues.Rdata"))
 
-units <- readRDS(file.path(ia_dir, "data", "derived_data", "bc_d0_direct_pixels.rds")) |>
+units <- readRDS(file.path(ia_dir, "Rscripts", "misc", "vath_investigation", "data", "bc_d0_direct_pixels.rds")) |>
   distinct(species, bcr, sid)
-dem  <- rast(file.path(ia_dir, "data", "raw_data", "dem_bc_1km.tif"))
+dem  <- rast(file.path(ia_dir, "Rscripts", "misc", "vath_investigation", "data", "dem_bc_1km.tif"))
 low  <- rast(file.path(ia_dir, "data", "raw_data", "hirshpearson", "CanHF_1km_lessthan1.tif"))
 subs <- vect(file.path(ia_dir, "data", "raw_data", "hydrobasins_masked_merged_subset.gpkg"))
 subs$sid <- seq_len(nrow(subs))

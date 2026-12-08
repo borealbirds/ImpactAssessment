@@ -16,7 +16,7 @@
 # scenario) sample, each % over that sample's own bootstrap's d0. Bands have no bf interval:
 # pixel_change/ stores only bf's mean.
 #
-# Elevation: data/raw_data/dem_bc_1km.tif (AWS Terrain Tiles via elevatr, zoom 7, area-averaged
+# Elevation: ../data/dem_bc_1km.tif (AWS Terrain Tiles via elevatr, zoom 7, area-averaged
 # to the mosaic grid). V5 has no elevation covariate; BART sees climate, mTPI and roughness.
 # Rank = a direct pixel's elevation as a percentile of its own subbasin's low-HF pixels, the
 # land 08A trained on there, so 0 = lower than all of them.
@@ -30,9 +30,9 @@ library(tidyr)
 ia_dir  <- getwd()
 year    <- 2020L
 species <- c("RBNU", "SWTH", "RCKI", "OCWA", "TOWA", "VATH")
-d_dir   <- file.path(ia_dir, "data", "derived_data", "bc_d0_pixels")
+d_dir   <- file.path(ia_dir, "Rscripts", "misc", "vath_investigation", "data", "bc_d0_pixels")
 dt_dir  <- file.path(ia_dir, "data", "derived_data", "density_tables")
-out_dir <- file.path(ia_dir, "output_figures", "bc_backfill")
+out_dir <- file.path(ia_dir, "Rscripts", "misc", "vath_investigation", "bc_valley_bottoms", "outputs")
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 
 res <- lapply(list.files(d_dir, "\\.rds$", full.names = TRUE), readRDS)
@@ -78,7 +78,7 @@ fr <- semi_join(fr, unit, by = c("bcr", "sid"))
 cat("share of the units' direct pixels inside BC:", round(mean(fr$in_bc[fr$direct]), 4), "\n")
 
 # ---- elevation of training land and direct footprint ---------------------------------
-dem  <- rast(file.path(ia_dir, "data", "raw_data", "dem_bc_1km.tif"))
+dem  <- rast(file.path(ia_dir, "Rscripts", "misc", "vath_investigation", "data", "dem_bc_1km.tif"))
 mos  <- rast(file.path(ia_dir, "data", "raw_data", "covariates_mosaiced", sprintf("covariates_mosaiced_%d.tif", year)))
 mtpi <- crop(mos[["mTPI_1km"]], dem)
 subs <- vect(file.path(ia_dir, "data", "raw_data", "hydrobasins_masked_merged_subset.gpkg"))

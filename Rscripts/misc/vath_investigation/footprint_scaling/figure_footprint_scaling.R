@@ -18,7 +18,7 @@
 #
 # Runs locally from the RProject root. Reads each species x BCR's bootstrap models from G: by
 # exact file name (150-370 MB each). Each species x BCR's curves are cached in
-# output_figures/direct_part/curves/, so a rerun computes only what is missing; REDO=1
+# outputs/curves/, so a rerun computes only what is missing; REDO=1
 # recomputes everything.
 
 library(terra)
@@ -45,7 +45,7 @@ sectors <- c("crop", "pasture", "built", "roads", "rail", "oil_gas", "mines",
 categorical_responses <- c("ABoVE_1km", "NLCD_1km", "MODISLCC_1km", "MODISLCC_5x5",
                            "SCANFI_1km", "VLCE_1km")
 
-out_dir   <- file.path(ia_dir, "output_figures", "direct_part")
+out_dir   <- file.path(ia_dir, "Rscripts", "misc", "vath_investigation", "footprint_scaling", "outputs")
 cache_dir <- file.path(out_dir, "curves")
 dir.create(cache_dir, showWarnings = FALSE, recursive = TRUE)
 cache_of  <- function(sp, bcr) file.path(cache_dir, sprintf("%s_%s_scaling.rds", sp, bcr))

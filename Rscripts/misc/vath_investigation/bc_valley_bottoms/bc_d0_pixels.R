@@ -33,7 +33,7 @@ sectors <- c("built", "crop", "dam_and_associated_reservoir", "mines", "oil_gas"
 categorical_responses <- c("ABoVE_1km", "NLCD_1km", "MODISLCC_1km", "MODISLCC_5x5",
                            "SCANFI_1km", "VLCE_1km")
 
-out_dir <- file.path(ia_dir, "data", "derived_data", "bc_d0_pixels")
+out_dir <- file.path(ia_dir, "Rscripts", "misc", "vath_investigation", "data", "bc_d0_pixels")
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 cache_of <- function(sp, bcr) file.path(out_dir, sprintf("%s_%s.rds", sp, bcr))
 
@@ -46,7 +46,7 @@ dist <- pm$predictor[pm$version == "v5" & pm$predictor_class == "Disturbance"]
 load(file.path(ia_dir, "data", "raw_data", "SpeciesPredictionTruncationValues.Rdata"))
 
 hp   <- file.path(ia_dir, "data", "raw_data", "hirshpearson")
-bc   <- project(vect(file.path(ia_dir, "data", "raw_data", "bc_boundary.gpkg")), "EPSG:5072")
+bc   <- project(vect(file.path(ia_dir, "Rscripts", "misc", "vath_investigation", "data", "bc_boundary.gpkg")), "EPSG:5072")
 subs <- vect(file.path(ia_dir, "data", "raw_data", "hydrobasins_masked_merged_subset.gpkg"))
 subs$sid <- seq_len(nrow(subs))
 ss   <- read.csv(file.path(ia_dir, "data", "derived_data", "sector_effects", "shapley_subbasin.csv"))
