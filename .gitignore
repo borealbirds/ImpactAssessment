@@ -98,6 +98,10 @@ cluster_logs/
 # DS-003-2026; large). Never versioned, never pushed.
 data/raw_data/deviation_from_expected/
 
+# Everything derived from it: rasters, tables and figures of the ABMI validation
+data/derived_data/validate_abmi/
+Rscripts/misc/validate_abmi/outputs/
+
 # Esri file geodatabases anywhere in the tree (covers the ABMI V7.1 backfill
 # gdb above if it is ever extracted or copied outside its own folder).
 *.gdb/
@@ -105,6 +109,10 @@ data/raw_data/deviation_from_expected/
 
 # Manuscript drafts and links (private; never pushed to the public repo)
 writing/
+
+# Personal notes and assistant instructions (not needed to reproduce the analysis)
+/TODO.md
+/CLAUDE.md
 
 # Anna Drake's data
 data/raw_data/anna_data/
