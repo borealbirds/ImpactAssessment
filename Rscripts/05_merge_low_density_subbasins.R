@@ -10,7 +10,7 @@
 # every later script indexes, data/raw_data/hydrobasins_masked_merged_subset.gpkg, which the
 # writeVector() below refuses to overwrite: move the old one aside first.
 # threshold: 892 low HF pixels, the Level 6 subbasins' 25th percentile, which they were merged
-# to (the minimum training sample), kept for Level 5.
+# to (the minimum training sample), kept for Level 5 (where it is the 12.5th percentile).
 # with Rscript it writes the files only; the maps at the end are drawn in an interactive session
 
 library(terra)
@@ -38,9 +38,13 @@ counts_df <-
   dplyr::as_tibble() |>
   dplyr::arrange(CanHF_1km)
 
-sum(counts_df$CanHF_1km)
-quantile(counts_df$CanHF_1km)
-mean(counts_df$CanHF_1km < threshold)   # share of subbasins to merge
+sum(counts_df$CanHF_1km)                # 6,024,632
+quantile(counts_df$CanHF_1km)           # Level 5's 375 subbasins: 25% 3,558, median 10,681
+mean(counts_df$CanHF_1km < threshold)   # share of subbasins to merge: 0.125 (47)
+
+# manuscript methods: subbasin size before merging, mean 23,848 km2 (sd 23,346)
+areas_km2_all <- terra::expanse(all_subbasins, unit = "km")
+c(mean = mean(areas_km2_all), sd = sd(areas_km2_all))
 
 all_subbasins$sub_count <- counts_df$CanHF_1km[match(seq_len(nrow(all_subbasins)), counts_df$ID)]
 
@@ -136,8 +140,8 @@ counts_df2 <-
   dplyr::summarise(CanHF_1km = sum(CanHF_1km, na.rm = TRUE), .groups = "drop") |>
   dplyr::arrange(CanHF_1km)
 
-sum(counts_df2$CanHF_1km)   # equals sum(counts_df$CanHF_1km)
-quantile(counts_df2$CanHF_1km)
+sum(counts_df2$CanHF_1km)       # equals sum(counts_df$CanHF_1km)
+quantile(counts_df2$CanHF_1km)  # 331 units: 976 to 96,848, median 13,722
 
 # fun = "first" is found as dplyr::first (tidyverse attached), which names the columns first_*
 all_subbasins_merged <- terra::aggregate(
@@ -158,8 +162,8 @@ tibble(total_subbasins = length(areas_km2),
        min_area        = min(areas_km2),
        max_area        = max(areas_km2))
 
-# merged units (agg_n: subbasins in the unit) against the rest. Level 6's 674 kept units: 148
-# merged, from up to 26 subbasins
+# merged units (agg_n: subbasins in the unit) against the rest. 331 units: 34 merged (33 of
+# the 299 kept), from up to 6 subbasins
 tibble(merged = all_subbasins_merged$agg_n > 1, area_km2 = areas_km2) |>
   group_by(merged) |>
   summarise(n = n(), median_area = median(area_km2), max_area = max(area_km2))
@@ -182,9 +186,15 @@ all_subbasins_subset <- all_subbasins_merged[counts_df3$ID[has_highhf]]
 # overwrite = FALSE: this file defines the production subbasins (see header)
 terra::writeVector(all_subbasins_subset, file.path(raw_dir, "hydrobasins_masked_merged_subset.gpkg"), overwrite = FALSE)
 
-nrow(all_subbasins_subset)
-sum(counts_df3$CanHF_1km)
+nrow(all_subbasins_subset)                    # 299
+sum(counts_df3$CanHF_1km)                     # 1,832,635
 quantile(counts_df3$CanHF_1km[has_highhf])
+
+# manuscript methods, the kept subbasins: 8.37 million km2, median 19,164 km2 (1,037 to
+# 188,285); low HF (training) pixels median 13,756 (976 to 96,848)
+areas_km2_kept <- terra::expanse(all_subbasins_subset, unit = "km")
+c(total = sum(areas_km2_kept), median = median(areas_km2_kept), min = min(areas_km2_kept), max = max(areas_km2_kept))
+quantile(all_subbasins_subset$sub_count)
 
 
 

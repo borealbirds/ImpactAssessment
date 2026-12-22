@@ -10,7 +10,7 @@
 # since the first year (which subtracts it); here it is the level. colours as 19C, lines dashed
 # as 19B's no-industry line, each line named at its tip, on 19F's x range.
 # bands: each sample's group total observed (its bootstrap's) minus the SAME sample's
-# no-industry total, 5th/95th percentiles, as 14C. every year removes the 2020 footprint (07
+# no-industry total, 2.5th/97.5th percentiles, as 14C. every year removes the 2020 footprint (07
 # ran 1995-2015 with HF_MASK_YEAR=2020).
 # runs locally after 14D, with 19A's population_samples.rds pulled
 #   -> output_figures/figure1/fig1B_industry_effect_by_habitat_1995_2020{,_pct}.png
@@ -48,11 +48,11 @@ for (g in names(groups)) {
                           n_species = length(s),
                           year      = years,
                           effect    = round(rowMeans(eff)),
-                          q05       = round(apply(eff, 1, quantile, 0.05)),
-                          q95       = round(apply(eff, 1, quantile, 0.95)),
+                          q025      = round(apply(eff, 1, quantile, 0.025)),
+                          q975      = round(apply(eff, 1, quantile, 0.975)),
                           pct       = round(100 * rowMeans(eff) / rowMeans(cfs), 3),
-                          pct_q05   = round(apply(pct, 1, quantile, 0.05), 3),
-                          pct_q95   = round(apply(pct, 1, quantile, 0.95), 3))
+                          pct_q025  = round(apply(pct, 1, quantile, 0.025), 3),
+                          pct_q975  = round(apply(pct, 1, quantile, 0.975), 3))
 }
 d <- do.call(rbind, rows)
 write.csv(d, file.path(se_dir, paste0(stub, ".csv")), row.names = FALSE)
@@ -86,11 +86,11 @@ panel <- function(y, lo, hi, ylab, step) {
 }
 
 out <- file.path(ia_dir, "output_figures", "figure1", paste0("fig1B_", stub, ".png"))
-p   <- panel(d$effect / 1e6, d$q05 / 1e6, d$q95 / 1e6, "Effect of industry (millions of birds)", 25)
+p   <- panel(d$effect / 1e6, d$q025 / 1e6, d$q975 / 1e6, "Effect of industry (millions of birds)", 25)
 ggsave(out, p, width = 6, height = 4, dpi = 300)   # as 19B, 19C and 19F
 message("wrote ", out)
 
 out <- sub("\\.png$", "_pct.png", out)
-p   <- panel(d$pct, d$pct_q05, d$pct_q95, "Effect of industry (% of no-industry population)", 5)
+p   <- panel(d$pct, d$pct_q025, d$pct_q975, "Effect of industry (% of no-industry population)", 5)
 ggsave(out, p, width = 6, height = 4, dpi = 300)
 message("wrote ", out)

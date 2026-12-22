@@ -18,7 +18,7 @@ deploy_gbart <- function(b, y, design, seed, subbasin_index, year, logp) {
   draw_names <- paste0(b, "_draw_", sprintf("%03d", seq_len(100L)))
   n_bf <- nrow(design$backfill)
 
-  # two values or fewer (subbasin 8, SCANFIBalsamFir_5x5): the training mean everywhere
+  # two values or fewer (subbasin 17, SCANFIBalsamFir_5x5): the training mean everywhere
   if (length(unique(log1p(y))) <= 2) {
     logp("[%s] degenerate (≤2 unique values after log1p)", b)
     return(list(backfill = mean(y),

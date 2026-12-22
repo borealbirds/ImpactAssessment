@@ -57,12 +57,12 @@ n_sectors <- length(sectors)
 n_coal    <- 2L^n_sectors
 W_shap    <- shapley_weight_matrix(sectors)   # phi = W %*% v
 
-# mean, SD and 5th/95th percentiles over samples: [unit x sector x sample] -> [unit x sector] each
+# mean, SD and 2.5th/97.5th percentiles over samples: [unit x sector x sample] -> [unit x sector] each
 summarise_samples <- function(x) list(
   mean = apply(x, c(1, 2), mean),
   sd   = apply(x, c(1, 2), sd),
-  q05  = apply(x, c(1, 2), quantile, 0.05, names = FALSE),
-  q95  = apply(x, c(1, 2), quantile, 0.95, names = FALSE))
+  q025 = apply(x, c(1, 2), quantile, 0.025, names = FALSE),
+  q975 = apply(x, c(1, 2), quantile, 0.975, names = FALSE))
 
 # one row per unit x sector (sector fastest), the CSVs' layout
 long <- function(m) as.vector(t(m))
@@ -188,8 +188,8 @@ for (sy in seq_len(nrow(species_years))) {
     sector                  = rep(sectors, times = length(sub_keys)),
     shapley_mean            = round(long(st_sub$mean), 2),
     shapley_sd              = round(long(st_sub$sd), 2),
-    shapley_q05             = round(long(st_sub$q05), 2),
-    shapley_q95             = round(long(st_sub$q95), 2),
+    shapley_q025            = round(long(st_sub$q025), 2),
+    shapley_q975            = round(long(st_sub$q975), 2),
     shapley_pct             = round(long(st_sub$mean / obs_pop * 100), 4),
     shapley_check           = rep(round(rowSums(st_sub$mean), 2), each = n_sectors),   # = v(all sectors)
     shapley_direct_mean     = round(long(sp_sub$direct_mean), 2),
@@ -220,8 +220,8 @@ for (sy in seq_len(nrow(species_years))) {
     total_HF_impact_sd      = rep(round(apply(tot_bcr, 1, sd)), each = n_sectors),
     shapley_mean            = round(long(st_bcr$mean), 2),
     shapley_sd              = round(long(st_bcr$sd), 2),
-    shapley_q05             = round(long(st_bcr$q05), 2),
-    shapley_q95             = round(long(st_bcr$q95), 2),
+    shapley_q025            = round(long(st_bcr$q025), 2),
+    shapley_q975            = round(long(st_bcr$q975), 2),
     shapley_pct             = round(long(st_bcr$mean / obs_bcr * 100), 4),
     n_subbasins             = rep(vapply(bcrs, function(b) sum(bcr_of == b), integer(1L)), each = n_sectors),
     n_flagged               = rep(vapply(bcrs, function(b) sum(flagged[bcr_of == b], na.rm = TRUE), integer(1L)), each = n_sectors),
@@ -243,12 +243,12 @@ for (sy in seq_len(nrow(species_years))) {
     obs_population          = round(sum(obs_pop)),
     total_HF_impact         = round(mean(tot_nat)),
     total_HF_impact_sd      = round(sd(tot_nat)),
-    total_HF_impact_q05     = round(quantile(tot_nat, 0.05, names = FALSE)),
-    total_HF_impact_q95     = round(quantile(tot_nat, 0.95, names = FALSE)),
+    total_HF_impact_q025    = round(quantile(tot_nat, 0.025, names = FALSE)),
+    total_HF_impact_q975    = round(quantile(tot_nat, 0.975, names = FALSE)),
     shapley_mean            = round(long(st_nat$mean), 2),
     shapley_sd              = round(long(st_nat$sd), 2),
-    shapley_q05             = round(long(st_nat$q05), 2),
-    shapley_q95             = round(long(st_nat$q95), 2),
+    shapley_q025            = round(long(st_nat$q025), 2),
+    shapley_q975            = round(long(st_nat$q975), 2),
     shapley_pct             = round(long(st_nat$mean / sum(obs_pop) * 100), 4),
     n_bcrs                  = length(bcrs),
     n_flagged               = sum(flagged, na.rm = TRUE),

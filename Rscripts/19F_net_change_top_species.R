@@ -57,11 +57,11 @@ band <- function(m, scenario) {
              scenario = scenario,
              total    = round(rowMeans(m)),
              change   = round(rowMeans(d)),
-             q05      = round(apply(d, 1, quantile, 0.05)),
-             q95      = round(apply(d, 1, quantile, 0.95)),
+             q025     = round(apply(d, 1, quantile, 0.025)),
+             q975     = round(apply(d, 1, quantile, 0.975)),
              pct      = round(100 * rowMeans(d) / mean(m[y0, ]), 3),
-             pct_q05  = round(apply(r, 1, quantile, 0.05), 3),
-             pct_q95  = round(apply(r, 1, quantile, 0.95), 3))
+             pct_q025 = round(apply(r, 1, quantile, 0.025), 3),
+             pct_q975 = round(apply(r, 1, quantile, 0.975), 3))
 }
 
 rows <- list()

@@ -9,7 +9,7 @@
 # change since the first year, which would start both lines at 0 and hide the industry effect
 # (the gap between them, 19G's "All species"). the y axis does not start at 0 (the gap is < 1%
 # of the total). its line-type legend serves all four panels (19C-19E draw none).
-# bands: each year's 5th/95th percentiles of the total over 19A's samples (observed: 32
+# bands: each year's 2.5th/97.5th percentiles of the total over 19A's samples (observed: 32
 # bootstraps; without industry: 512, BART draws treated as independent across species).
 # every year's counterfactual removes the 2020 footprint (07 ran 1995-2015 with
 # HF_MASK_YEAR=2020): the gap is that footprint's effect under each year's conditions.
@@ -50,12 +50,12 @@ band <- function(m, scenario, b) {
     year     = years,
     scenario = scenario,
     total    = round(rowMeans(m)),
-    q05      = round(apply(m, 1, quantile, 0.05)),
-    q95      = round(apply(m, 1, quantile, 0.95)),
+    q025     = round(apply(m, 1, quantile, 0.025)),
+    q975     = round(apply(m, 1, quantile, 0.975)),
     change   = round(rowMeans(m) - mean(m[y0, ])),   # since the first year
     pct      = round(100 * rowMeans(m) / mean(base), 3),
-    pct_q05  = round(apply(r, 1, quantile, 0.05), 3),
-    pct_q95  = round(apply(r, 1, quantile, 0.95), 3))
+    pct_q025 = round(apply(r, 1, quantile, 0.025), 3),
+    pct_q975 = round(apply(r, 1, quantile, 0.975), 3))
 }
 d <- rbind(band(obs, "Observed", seq_len(ps$n_boot)), band(cf, "Without industry", boot))
 d <- d[order(d$year), ]
@@ -88,11 +88,11 @@ panel <- function(y, lo, hi, ylab, step, acc) {
 }
 
 out <- file.path(ia_dir, "output_figures", "figure1", paste0("fig1A_", stub, ".png"))
-p   <- panel(d$total / 1e9, d$q05 / 1e9, d$q95 / 1e9, "Population (billions of birds)", 0.05, 0.01)
+p   <- panel(d$total / 1e9, d$q025 / 1e9, d$q975 / 1e9, "Population (billions of birds)", 0.05, 0.01)
 ggsave(out, p, width = 6, height = 4, dpi = 300)
 message("wrote ", out)
 
 out <- sub("\\.png$", "_pct.png", out)
-p   <- panel(d$pct, d$pct_q05, d$pct_q95, paste0("Population (% of observed ", years[y0], ")"), 1, 1)
+p   <- panel(d$pct, d$pct_q025, d$pct_q975, paste0("Population (% of observed ", years[y0], ")"), 1, 1)
 ggsave(out, p, width = 6, height = 4, dpi = 300)
 message("wrote ", out)

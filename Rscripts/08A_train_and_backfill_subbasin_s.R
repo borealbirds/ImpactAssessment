@@ -19,7 +19,8 @@ make_logger <- function(logfile) {
 # blank model (pbart), each with its own training rows
 prep_bart_design <- function(df_train_bart, df_backfill, logp) {
 
-  # drop predictors that are all NA, or constant (sd is NA with one non-NA value: CAfire, subbasin 57)
+  # drop predictors that are all NA, or constant (CAfire in 38 subbasins, e.g. 17; sd is NA with
+  # one non-NA value)
   df_train_bart <- df_train_bart[, colSums(!is.na(df_train_bart)) > 0, drop = FALSE]
   logp("training pixels = %d", nrow(df_train_bart))
   logp("training predictors = %d", ncol(df_train_bart))
@@ -61,7 +62,7 @@ prep_bart_design <- function(df_train_bart, df_backfill, logp) {
 
 # writes the backfilled layers (one vector each over the backfilled cells backfill_idx) onto
 # the subbasin's grid, a block of rows at a time: an ncell x nlyr matrix of the whole bounding
-# box grows with the subbasin (Level 6's subbasin 98: 15 GB, and terra copied it), and
+# box grows with the subbasin (~10 GB for subbasin 50, the largest, and terra copies it), and
 # assigning layer by layer (r[[j]] <- v) copies the whole stack each time
 write_backfill <- function(out_layers, backfill_idx, template, path, block_bytes = 5e8) {
   out_layers <- lapply(out_layers, as.numeric)   # the land-cover classes are character codes
@@ -145,8 +146,8 @@ train_and_backfill_subbasin_s <- function(subbasin_index, year, stack_y, lowhf_m
     logp("[%s] in process: (%s)", b, if (is_cat) "categorical" else "continuous")
 
     # training rows: where b is observed, minus open water for a land-cover layer, so a
-    # footprint pixel's counterfactual is land (production 2026-09-28 made 94% of can13
-    # subbasin 72's backfill SCANFI water)
+    # footprint pixel's counterfactual is land (left in, it made 94% of the backfill SCANFI
+    # water in can13's Level 6 subbasin 72, now part of subbasin 41)
     idx <- which(!is.na(df_train[[b]]))
     if (b %in% names(water_classes)) {
       is_water <- df_train[[b]][idx] %in% water_classes[[b]]

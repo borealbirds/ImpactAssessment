@@ -8,7 +8,7 @@
 # declined from the first year to the last, observed and without industry, as pies on 19D's rows
 # (same order and height, no row labels: 19D's name them); observed left of no-industry, rims
 # solid and dashed as 19C's line types. a species declines when its mean change is negative (as
-# Rosenberg counts negative trends); the solid wedge is the species whose whole 5th-95th
+# Rosenberg counts negative trends); the solid wedge is the species whose whole 2.5th-97.5th
 # percentile interval is below 0, the pale one those declining on the mean only. a species'
 # change is taken per sample: 32 observed samples, 512 without industry.
 # runs locally after 14D, with 19A's population_samples.rds pulled
@@ -46,7 +46,7 @@ chg_obs <- ps$obs[sp, y1, ] - ps$obs[sp, y0, ]
 chg_cf  <- ps$cf[sp, y1, ]  - ps$cf[sp, y0, ]
 declining <- function(chg) data.frame(species   = rownames(chg),
                                       mean_down = rowMeans(chg) < 0,
-                                      all_down  = rowMeans(chg) < 0 & apply(chg, 1, quantile, 0.95) < 0)
+                                      all_down  = rowMeans(chg) < 0 & apply(chg, 1, quantile, 0.975) < 0)
 dec <- rbind(cbind(scenario = "Observed",         declining(chg_obs)),
              cbind(scenario = "Without industry", declining(chg_cf)))
 dec$group <- master$group[match(dec$species, master$species)]

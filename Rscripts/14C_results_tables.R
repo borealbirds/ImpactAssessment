@@ -8,7 +8,7 @@
 #                        made, and that change as % of the no-industry population
 #   results_sectors.csv  per species: each sector's change as % of the no-industry population
 #   results_bcr.csv      both, per species x BCR
-# each with 5th/95th percentiles over the 512 (bootstrap, scenario) samples. change = observed -
+# each with 2.5th/97.5th percentiles over the 512 (bootstrap, scenario) samples. change = observed -
 # counterfactual (negative = birds lost to industry), the opposite of 14B's sign. a % divides
 # each sample by its OWN no-industry total, never by the mean (both come from the same bird
 # model). % of the no-industry population, not the observed one, which would overstate a
@@ -33,8 +33,8 @@ bcr <- read.csv(se_csv("shapley_bcr"))
 nat <- nat[nat$year == year, ]
 bcr <- bcr[bcr$year == year, ]
 
-q05 <- function(x) if (all(is.na(x))) NA_real_ else unname(quantile(x, 0.05, na.rm = TRUE))
-q95 <- function(x) if (all(is.na(x))) NA_real_ else unname(quantile(x, 0.95, na.rm = TRUE))
+q025 <- function(x) if (all(is.na(x))) NA_real_ else unname(quantile(x, 0.025, na.rm = TRUE))
+q975 <- function(x) if (all(is.na(x))) NA_real_ else unname(quantile(x, 0.975, na.rm = TRUE))
 
 # one row of results from phi [sector x sample] and each sample's observed total. a BCR whose
 # weight is 0 everywhere (BAWW can41) has no birds either way, so its % is NA
@@ -47,19 +47,19 @@ results_row <- function(phi, obs) {
   r <- data.frame(observed         = round(mean(obs)),
                   without_industry = round(mean(cf)),
                   change           = round(mean(chg)),
-                  change_q05       = round(q05(chg)),
-                  change_q95       = round(q95(chg)),
+                  change_q025      = round(q025(chg)),
+                  change_q975      = round(q975(chg)),
                   change_pct       = pct_mean(chg),
-                  change_pct_q05   = round(q05(pct(chg)), 3),
-                  change_pct_q95   = round(q95(pct(chg)), 3))
+                  change_pct_q025  = round(q025(pct(chg)), 3),
+                  change_pct_q975  = round(q975(pct(chg)), 3))
   for (s in sectors) {
-    r[[s]]                 <- pct_mean(-phi[s, ])
-    r[[paste0(s, "_q05")]] <- round(q05(pct(-phi[s, ])), 3)
-    r[[paste0(s, "_q95")]] <- round(q95(pct(-phi[s, ])), 3)
+    r[[s]]                  <- pct_mean(-phi[s, ])
+    r[[paste0(s, "_q025")]] <- round(q025(pct(-phi[s, ])), 3)
+    r[[paste0(s, "_q975")]] <- round(q975(pct(-phi[s, ])), 3)
   }
   r
 }
-sector_cols <- c(rbind(sectors, paste0(sectors, "_q05"), paste0(sectors, "_q95")))
+sector_cols <- c(rbind(sectors, paste0(sectors, "_q025"), paste0(sectors, "_q975")))
 
 # BCR 3, the parts of BCR 4 (can40-42), 5, 6 (can60-61), 7, 8, then 9 to 14
 bcr_key <- function(b) { n <- as.integer(sub("^can", "", b)); ifelse(n >= 40, n / 10, n) }

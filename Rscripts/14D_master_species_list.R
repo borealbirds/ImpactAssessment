@@ -13,8 +13,9 @@
 # only the last five are included (113 species, species_113.txt). the lists, and Birds Canada's
 # a-priori non-forest list, are in anna_data/species_lists.csv (Anna, 2026-10-19; gitignored).
 #
-# Anna's classes are per species x BCR x scale. a label counts when it comes from one preference
-# window and S > ln(1.5), as in her group analysis. one label per species: each BCR's label
+# Anna's classes (IndicatorSpecies_Drake_etal_CJFR.csv, Drake et al. CJFR) are per species x BCR x
+# covariate x scale: one class per selection curve, shared by all its preference peaks. a label
+# counts when S > ln(1.5), as in her group analysis. one label per species: each BCR's label
 # votes, weighted by the species' observed 2020 birds there (14C's results_bcr.csv), at the
 # first of these scales with a vote:
 #   1. local (Anna, 2026-10-22: fewer species had landscape values contribute to model fit)
@@ -52,19 +53,20 @@ pop <-
 # ---------------------------------------------------
 # usable labels, one row per species x BCR x scale
 
-closure <-
-  read_anna("OpenHabitatIndicators.csv") |>
-  filter(type %in% c("Loc_closure", "Land_closure")) |>
-  group_by(spp, BCR, type) |> filter(n() == 1L) |> ungroup() |>   # one preference window
-  filter(open %in% c("forest", "nonforest"), S > S_MIN) |>
-  transmute(species = spp, bcr = BCR, scale = if_else(startsWith(type, "Loc"), "local", "landscape"), label = open)
+anna <- read_anna("IndicatorSpecies_Drake_etal_CJFR.csv")
+stopifnot(all(anna$scale %in% c("200m", "2km")))
 
-ctype <-
-  read_anna("ForestConifer_Indicators.csv") |>
-  filter(type %in% c("Loc_pConifer", "Land_pConifer")) |>
-  group_by(spp, BCR, type) |> filter(n() == 1L) |> ungroup() |>
-  filter(class %in% c("conifer", "mixedwood", "deciduous"), S > S_MIN) |>
-  transmute(species = spp, bcr = BCR, scale = if_else(startsWith(type, "Loc"), "local", "landscape"), label = class)
+# one row per curve (its peaks share the class and S; only forest age's peaks differ)
+curves <-
+  anna |>
+  filter(Group %in% c("CanopyCover", "PropConifer")) |>
+  distinct(species, bcr = BCR, Group, scale = if_else(scale == "200m", "local", "landscape"), S, label = Class)
+stopifnot(!anyDuplicated(select(curves, species, bcr, Group, scale)))
+
+usable <- function(g, classes)
+  curves |> filter(Group == g, label %in% classes, S > S_MIN) |> select(species, bcr, scale, label)
+closure <- usable("CanopyCover", c("forest", "nonforest"))
+ctype   <- usable("PropConifer", c("conifer", "mixedwood", "deciduous"))
 
 stopifnot(!"can11" %in% c(closure$bcr, ctype$bcr))
 

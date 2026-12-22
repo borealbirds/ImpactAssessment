@@ -4,9 +4,9 @@
 # ---
 
 # 14C's results_sectors.csv in birds instead of %: each sector's national change (-Shapley
-# value, so negative = birds lost to the sector) with its 5th/95th percentiles, in 14C's row
+# value, so negative = birds lost to the sector) with its 2.5th/97.5th percentiles, in 14C's row
 # order. a pivot of 14B's shapley_national.csv, so it runs locally after 14C. negating swaps the
-# tails, q05(-v) = -q95(v), exactly, as R's default (type 7) quantiles are symmetric.
+# tails, q025(-v) = -q975(v), exactly, as R's default (type 7) quantiles are symmetric.
 # YEARS as in 14C -> data/derived_data/sector_effects/results_sectors_birds.csv
 
 se_dir <- file.path(getwd(), "data/derived_data/sector_effects")
@@ -24,9 +24,9 @@ stopifnot(setequal(nat$species, pct$species), setequal(nat$sector, sectors), !an
 out <- data.frame(species = pct$species)
 for (s in sectors) {
   ns <- nat[nat$sector == s, ][match(out$species, nat$species[nat$sector == s]), ]
-  out[[s]]                 <- round(-ns$shapley_mean)
-  out[[paste0(s, "_q05")]] <- round(-ns$shapley_q95)
-  out[[paste0(s, "_q95")]] <- round(-ns$shapley_q05)
+  out[[s]]                  <- round(-ns$shapley_mean)
+  out[[paste0(s, "_q025")]] <- round(-ns$shapley_q975)
+  out[[paste0(s, "_q975")]] <- round(-ns$shapley_q025)
 }
 
 # the sectors add up to the total change (to within the rounding of 14B's CSVs), and every

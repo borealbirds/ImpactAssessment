@@ -157,8 +157,8 @@ predict_species_all_coalitions <- function(species, year, rdata_path, all_subbas
   # ---- backfilled covariates at the superset pixels ----
   # continuous: the BART draws (08B; log1p scale, so expm1; non-finite -> NA, never 0), only
   # for covariates the models read. where 08A found b constant on a subbasin's training pixels
-  # it wrote <b>_mean (raw scale) instead of draws: that constant fills every draw there (CAWA
-  # can60: SCANFIBalsamFir_5x5 in 24 subbasins, 43% of weight > 0)
+  # it wrote <b>_mean (raw scale) instead of draws: that constant fills every draw there
+  # (can60: SCANFIBalsamFir_5x5 in 31 of its 50 subbasins, 42% of its footprint pixels)
   draw_covs <- intersect(unique(sub("_draw_[0-9]{3}$", "", grep("_draw_[0-9]{3}$", names(stack_bf), value = TRUE))),
                          model_vars)
   draw_vals_super <- setNames(lapply(draw_covs, function(v) {

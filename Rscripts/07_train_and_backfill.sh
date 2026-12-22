@@ -20,7 +20,7 @@ if [ -z "${SLURM_JOB_ID:-}" ]; then
   TIME_SMALL=12:00:00
   TIME_BIG=72:00:00
   BCRS="can10 can11 can12 can13 can14 can3 can40 can41 can42 can5 can60 can61 can70 can71 can72 can80 can81 can82 can9"
-  BIG_BCRS="can11 can12 can13 can61"
+  BIG_BCRS="can11 can12 can13 can14 can40 can41 can5 can61 can70 can71 can80 can81"
   MEM_BIG11=128G
   TIME_BIG11=08:00:00
 

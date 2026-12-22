@@ -9,7 +9,7 @@
 # scenario as in 19B). no legend: 19B names the line types, 19G the colours. panel C of the
 # figure1.pptx variant; its y title serves 19F (panel D) beside it. a labelled copy names each
 # group at the tip of its observed line.
-# bands: each sample's group total minus the SAME sample's first-year total, 5th/95th percentiles.
+# bands: each sample's group total minus the SAME sample's first-year total, 2.5th/97.5th percentiles.
 # runs locally after 14D, with 19A's population_samples.rds pulled
 #   -> output_figures/figure1/fig1BC_net_change_by_habitat{,_labelled}_1995_2020.png (+ _pct)
 #   -> sector_effects/net_change_by_habitat_1995_2020.csv
@@ -48,11 +48,11 @@ band <- function(m, scenario) {
              scenario = scenario,
              total    = round(rowMeans(m)),
              change   = round(rowMeans(d)),
-             q05      = round(apply(d, 1, quantile, 0.05)),
-             q95      = round(apply(d, 1, quantile, 0.95)),
+             q025     = round(apply(d, 1, quantile, 0.025)),
+             q975     = round(apply(d, 1, quantile, 0.975)),
              pct      = round(100 * rowMeans(d) / mean(m[y0, ]), 3),
-             pct_q05  = round(apply(r, 1, quantile, 0.05), 3),
-             pct_q95  = round(apply(r, 1, quantile, 0.95), 3))
+             pct_q025 = round(apply(r, 1, quantile, 0.025), 3),
+             pct_q975 = round(apply(r, 1, quantile, 0.975), 3))
 }
 
 rows <- list()
@@ -90,12 +90,12 @@ panel <- function(y, lo, hi, ylab, step) {
 }
 
 out <- file.path(ia_dir, "output_figures", "figure1", paste0("fig1BC_", stub, ".png"))
-p_pct <- panel(d$pct, d$pct_q05, d$pct_q95,
+p_pct <- panel(d$pct, d$pct_q025, d$pct_q975,
                paste0("Change since ", years[y0], " (% of ", years[y0], " population)"), 5)
 ggsave(sub("\\.png$", "_pct.png", out), p_pct, width = 6, height = 4, dpi = 300)
 message("wrote ", sub("\\.png$", "_pct.png", out))
 
-p <- panel(d$change / 1e6, d$q05 / 1e6, d$q95 / 1e6,
+p <- panel(d$change / 1e6, d$q025 / 1e6, d$q975 / 1e6,
            paste0("Change since ", years[y0], " (millions of birds)"), 50)
 ggsave(out, p, width = 6, height = 4, dpi = 300)   # as 19B
 message("wrote ", out)

@@ -8,7 +8,7 @@
 # first year to the last, as % of its first-year total, observed and without industry. groups top
 # to bottom in the order 19C's observed lines end; colour = group, observed solid and filled,
 # without industry dashed and open (19B's legend serves). as 14C: the point is the mean change
-# over the mean first-year total, the interval the 5th/95th percentiles of each sample's change
+# over the mean first-year total, the interval the 2.5th/97.5th percentiles of each sample's change
 # over THAT sample's first-year total.
 # runs locally after 14D, with 19A's population_samples.rds pulled
 #   -> output_figures/figure1/fig1C_percent_change_by_habitat_1995_2020.png
@@ -48,8 +48,8 @@ pct_row <- function(m, scenario) {
              first_total = round(mean(m[y0, ])),
              last_total  = round(mean(m[y1, ])),
              pct         = round(100 * mean(chg) / mean(m[y0, ]), 2),
-             q05         = round(unname(quantile(pct, 0.05)), 2),
-             q95         = round(unname(quantile(pct, 0.95)), 2))
+             q025        = round(unname(quantile(pct, 0.025)), 2),
+             q975        = round(unname(quantile(pct, 0.975)), 2))
 }
 
 rows <- list()
@@ -73,7 +73,7 @@ d$group <- factor(d$group, levels = names(groups))
 
 p <- ggplot(d, aes(x = pct, y = row, colour = group, linetype = scenario, shape = scenario)) +
   geom_vline(xintercept = 0, colour = "grey70", linewidth = 0.3) +
-  geom_linerange(aes(xmin = q05, xmax = q95), linewidth = 0.6) +
+  geom_linerange(aes(xmin = q025, xmax = q975), linewidth = 0.6) +
   geom_point(size = 2.2, fill = "white", stroke = 0.8) +
   scale_colour_manual(values = grp_cols, guide = "none") +
   scale_linetype_manual(values = scen_lines, guide = "none") +

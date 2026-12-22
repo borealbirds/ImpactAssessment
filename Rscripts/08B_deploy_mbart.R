@@ -56,8 +56,8 @@ deploy_mbart <- function(b, y, design, seed, subbasin_index, year, logp) {
   # from that draw's class probabilities. the modal class would give every pixel its likeliest
   # class and erase minority classes (BOBO can13: mixed forest 65% vs 29% on nearby training
   # land). the probabilities are pnorm(z_k) normalised to sum to 1, not mbart2's prob.test, a
-  # softmax meant for logits that roughly doubles rare classes on the probit scale (can13
-  # subbasin 98: herbs 3.1% observed, 6.1% softmax, 3.2% probit)
+  # softmax meant for logits that roughly doubles rare classes on the probit scale (can13's
+  # Level 6 subbasin 98, now part of subbasin 42: herbs 3.1% observed, 6.1% softmax, 3.2% probit)
   draw_idx <- sample(nrow(fit$yhat.test), 100L)
   for (d in seq_along(draw_idx)) {
     P  <- stats::pnorm(matrix(fit$yhat.test[draw_idx[d], ], ncol = fit$K, byrow = TRUE))

@@ -4,7 +4,7 @@
 # ---
 
 # some V5 covariates are blank by design on part of the land: SCANFIheightcv_* has no value
-# where canopy height is 0 (91-98% of the training land in southern can11 subbasins), and V5's
+# where canopy height is 0 (90-98% of the training land in 4 of can11's 12 subbasins), and V5's
 # bird models send that NA down gbm's missing branch, learned at open survey sites. gbart and
 # mbart learn only where b has a value, so without this model every backfilled pixel would look
 # treed, to the bird model and to the later BART models (their `<b>_isNA` flag would be 0 on
@@ -22,7 +22,7 @@ deploy_pbart_blank <- function(b, train, predictors, df_backfill, seed, logp) {
     return(rep(1, nrow(df_backfill)))
   }
 
-  # one backfilled pixel (subbasins 423, 247): BART reduces a one-row x.test to a vector, so
+  # one backfilled pixel (subbasin 62): BART reduces a one-row x.test to a vector, so
   # take the training share, as gbart and mbart take the training mean
   if (nrow(df_backfill) == 1L) {
     logp("[%s] single backfill pixel: P(blank) = training share %.2f", b, mean(miss))
